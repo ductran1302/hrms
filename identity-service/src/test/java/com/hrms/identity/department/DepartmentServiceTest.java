@@ -1,6 +1,7 @@
 package com.hrms.identity.department;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -8,11 +9,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.hrms.common.exception.BusinessRuleException;
 import com.hrms.common.outbox.OutboxRepository;
 import com.hrms.common.web.PageResponse;
 import com.hrms.identity.department.dto.DepartmentResponse;
+import com.hrms.identity.department.dto.DepartmentUpdateRequest;
 import com.hrms.identity.employee.EmployeeRepository;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -93,6 +97,76 @@ class DepartmentServiceTest {
     assertTrue(response.items().isEmpty());
     verify(departmentRepository, never()).countActiveEmployeesByDepartmentIds(anyList());
     verify(departmentRepository, never()).countActiveEmployees(any());
+  }
+
+  @Test
+  void deactivate_withChildDepartments_throwsAndDoesNotSave() {
+    Department department = department("D1");
+    when(departmentRepository.findById(department.getId())).thenReturn(Optional.of(department));
+    when(departmentRepository.countByParent_Id(department.getId())).thenReturn(1L);
+
+    assertThrows(BusinessRuleException.class,
+        () -> service.deactivate(department.getId(), "hr"));
+
+    verify(departmentRepository, never()).save(any());
+    verify(outboxRepository, never()).save(any());
+  }
+
+  @Test
+  void deactivate_withActiveEmployees_throwsAndDoesNotSave() {
+    Department department = department("D1");
+    when(departmentRepository.findById(department.getId())).thenReturn(Optional.of(department));
+    when(departmentRepository.countByParent_Id(department.getId())).thenReturn(0L);
+    when(departmentRepository.countActiveEmployees(department.getId())).thenReturn(3L);
+
+    assertThrows(BusinessRuleException.class,
+        () -> service.deactivate(department.getId(), "hr"));
+
+    verify(departmentRepository, never()).save(any());
+    verify(outboxRepository, never()).save(any());
+  }
+
+  @Test
+  void deactivate_withNoChildrenOrEmployees_setsInactiveAndWritesOutbox() {
+    Department department = department("D1");
+    when(departmentRepository.findById(department.getId())).thenReturn(Optional.of(department));
+    when(departmentRepository.countByParent_Id(department.getId())).thenReturn(0L);
+    when(departmentRepository.countActiveEmployees(department.getId())).thenReturn(0L);
+
+    service.deactivate(department.getId(), "hr");
+
+    assertEquals(DepartmentStatus.INACTIVE, department.getStatus());
+    verify(departmentRepository).save(department);
+    verify(outboxRepository).save(any());
+  }
+
+  @Test
+  void update_statusInactive_throwsAndDoesNotSave() {
+    Department department = department("D1");
+    when(departmentRepository.findById(department.getId())).thenReturn(Optional.of(department));
+    DepartmentUpdateRequest request = new DepartmentUpdateRequest(
+        null, null, null, null, "INACTIVE");
+
+    assertThrows(BusinessRuleException.class,
+        () -> service.update(department.getId(), request, "hr"));
+
+    verify(departmentRepository, never()).save(any());
+    verify(outboxRepository, never()).save(any());
+  }
+
+  @Test
+  void update_statusActive_reactivatesInactiveDepartment() {
+    Department department = department("D1");
+    department.setStatus(DepartmentStatus.INACTIVE);
+    when(departmentRepository.findById(department.getId())).thenReturn(Optional.of(department));
+    DepartmentUpdateRequest request = new DepartmentUpdateRequest(
+        null, null, null, null, "ACTIVE");
+
+    service.update(department.getId(), request, "hr");
+
+    assertEquals(DepartmentStatus.ACTIVE, department.getStatus());
+    verify(departmentRepository).save(department);
+    verify(outboxRepository).save(any());
   }
 
   private Department department(String code) {

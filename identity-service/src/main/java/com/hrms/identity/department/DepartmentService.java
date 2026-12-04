@@ -146,6 +146,10 @@ public class DepartmentService {
     if (patch.status() != null && !patch.status().isBlank()) {
       try {
         DepartmentStatus newStatus = DepartmentStatus.valueOf(patch.status());
+        if (newStatus == DepartmentStatus.INACTIVE) {
+          throw new BusinessRuleException(
+              "Không thể vô hiệu hóa qua PATCH — dùng DELETE /api/v1/departments/{id}");
+        }
         if (newStatus != department.getStatus()) {
           changed.add("status");
         }
@@ -166,7 +170,10 @@ public class DepartmentService {
     return toResponse(department);
   }
 
-  /** Soft delete: chuyển INACTIVE. Chặn khi còn phòng ban con (tránh cây mồ côi). */
+  /**
+   * Soft delete: chuyển INACTIVE. Chặn khi còn phòng ban con (tránh cây mồ côi)
+   * hoặc còn nhân viên chưa nghỉ việc (tránh hồ sơ trỏ vào phòng không hoạt động).
+   */
   @Transactional
   public void deactivate(UUID id, String actorId) {
     Department department = find(id);
@@ -176,6 +183,12 @@ public class DepartmentService {
     if (departmentRepository.countByParent_Id(id) > 0) {
       throw new BusinessRuleException(
           "Còn phòng ban con thuộc " + department.getCode() + " — gỡ phòng con trước");
+    }
+    long activeEmployees = departmentRepository.countActiveEmployees(id);
+    if (activeEmployees > 0) {
+      throw new BusinessRuleException("Còn " + activeEmployees
+          + " nhân viên đang làm việc thuộc " + department.getCode()
+          + " — chuyển/nghỉ việc trước khi vô hiệu hóa");
     }
     department.setStatus(DepartmentStatus.INACTIVE);
     departmentRepository.save(department);

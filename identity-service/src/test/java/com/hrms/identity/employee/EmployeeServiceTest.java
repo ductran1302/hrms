@@ -25,8 +25,8 @@ import com.hrms.common.security.EmployeeScope;
 import com.hrms.common.security.Roles;
 import com.hrms.common.web.PageResponse;
 import com.hrms.identity.department.Department;
+import com.hrms.identity.department.DepartmentHierarchyService;
 import com.hrms.identity.department.DepartmentRepository;
-import com.hrms.identity.department.DepartmentStatus;
 import com.hrms.identity.employee.dto.EmployeeCreateRequest;
 import com.hrms.identity.employee.dto.EmployeeResponse;
 import com.hrms.identity.employee.dto.EmployeeSelfUpdateRequest;
@@ -63,6 +63,9 @@ class EmployeeServiceTest {
 
   @Mock
   private DepartmentRepository departmentRepository;
+
+  @Mock
+  private DepartmentHierarchyService departmentHierarchyService;
 
   @Mock
   private JobHistoryService jobHistoryService;
@@ -378,9 +381,29 @@ class EmployeeServiceTest {
     member.setDepartmentId(deptId);
     when(employeeRepository.findById(member.getId())).thenReturn(Optional.of(member));
     when(employeeRepository.findByEmployeeCode("lead1")).thenReturn(Optional.of(lead));
-    when(departmentRepository.findIdsByManager_IdAndStatus(lead.getId(),
-        DepartmentStatus.ACTIVE)).thenReturn(List.of(deptId));
+    when(departmentHierarchyService.managedSubtreeIds(lead.getId()))
+        .thenReturn(List.of(deptId));
     when(mapper.toResponse(member)).thenReturn(piiResponse("NV0010"));
+
+    EmployeeResponse result = service.get(member.getId(), deptLeadViewer());
+
+    assertEquals("012345678901", result.nationalId());
+  }
+
+  @Test
+  void get_deptLeadViewingEmployeeInChildDept_returnsFullPii() {
+    UUID rootDeptId = UUID.randomUUID();
+    UUID childDeptId = UUID.randomUUID();
+    Employee lead = employeeWithStatus(EmployeeStatus.ACTIVE);
+    Employee member = new Employee();
+    member.setId(UUID.randomUUID());
+    member.setEmployeeCode("NV0011");
+    member.setDepartmentId(childDeptId);
+    when(employeeRepository.findById(member.getId())).thenReturn(Optional.of(member));
+    when(employeeRepository.findByEmployeeCode("lead1")).thenReturn(Optional.of(lead));
+    when(departmentHierarchyService.managedSubtreeIds(lead.getId()))
+        .thenReturn(List.of(rootDeptId, childDeptId));
+    when(mapper.toResponse(member)).thenReturn(piiResponse("NV0011"));
 
     EmployeeResponse result = service.get(member.getId(), deptLeadViewer());
 
@@ -420,8 +443,8 @@ class EmployeeServiceTest {
     lead.setEmployeeCode("lead1");
     when(employeeRepository.findById(employeeId)).thenReturn(Optional.of(employee));
     when(employeeRepository.findByEmployeeCode("lead1")).thenReturn(Optional.of(lead));
-    when(departmentRepository.findIdsByManager_IdAndStatus(lead.getId(),
-        DepartmentStatus.ACTIVE)).thenReturn(List.of(UUID.randomUUID()));
+    when(departmentHierarchyService.managedSubtreeIds(lead.getId()))
+        .thenReturn(List.of(UUID.randomUUID()));
 
     EmployeeUpdateRequest patch = updateWithEmail("x@hrms.vn");
     assertThrows(AccessDeniedException.class,

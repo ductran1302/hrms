@@ -10,8 +10,7 @@ import com.hrms.identity.contract.dto.ContractCreateRequest;
 import com.hrms.identity.contract.dto.ContractExtendRequest;
 import com.hrms.identity.contract.dto.ContractResponse;
 import com.hrms.identity.contract.dto.ContractUpdateRequest;
-import com.hrms.identity.department.DepartmentRepository;
-import com.hrms.identity.department.DepartmentStatus;
+import com.hrms.identity.department.DepartmentHierarchyService;
 import com.hrms.identity.employee.Employee;
 import com.hrms.identity.employee.EmployeeRepository;
 import com.hrms.identity.employee.EmployeeViewer;
@@ -53,7 +52,7 @@ public class ContractService {
 
   private final ContractRepository contractRepository;
   private final EmployeeRepository employeeRepository;
-  private final DepartmentRepository departmentRepository;
+  private final DepartmentHierarchyService departmentHierarchyService;
   private final JobHistoryService jobHistoryService;
   private final KeycloakSyncService keycloakSyncService;
   private final com.hrms.identity.employee.RoleAssignmentService roleAssignmentService;
@@ -174,7 +173,7 @@ public class ContractService {
     }
     UUID selfId = self.get().getId();
     List<UUID> deptScope = viewer.scope() == EmployeeScope.DEPARTMENT
-        ? departmentRepository.findIdsByManager_IdAndStatus(selfId, DepartmentStatus.ACTIVE)
+        ? departmentHierarchyService.managedSubtreeIds(selfId)
         : null;
     if (deptScope != null && deptScope.isEmpty()) {
       deptScope = null; // DEPT_LEAD không quản phòng nào → chỉ trực thuộc + self

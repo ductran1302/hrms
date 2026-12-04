@@ -12,8 +12,8 @@ import com.hrms.common.outbox.OutboxRepository;
 import com.hrms.common.security.EmployeeScope;
 import com.hrms.common.web.PageResponse;
 import com.hrms.identity.department.Department;
+import com.hrms.identity.department.DepartmentHierarchyService;
 import com.hrms.identity.department.DepartmentRepository;
-import com.hrms.identity.department.DepartmentStatus;
 import com.hrms.identity.employee.dto.EmployeeCreateRequest;
 import com.hrms.identity.employee.dto.EmployeeResponse;
 import com.hrms.identity.employee.dto.EmployeeSelfUpdateRequest;
@@ -56,6 +56,7 @@ public class EmployeeService {
   private final OutboxRepository outboxRepository;
   private final EmployeeMapper mapper;
   private final DepartmentRepository departmentRepository;
+  private final DepartmentHierarchyService departmentHierarchyService;
   private final JobHistoryService jobHistoryService;
   private final KeycloakAdminClient keycloakAdminClient;
   private final KeycloakSyncService keycloakSyncService;
@@ -287,8 +288,7 @@ public class EmployeeService {
     if (viewer.scope() != EmployeeScope.DEPARTMENT) {
       return null;
     }
-    List<UUID> deptIds = departmentRepository.findIdsByManager_IdAndStatus(selfId,
-        DepartmentStatus.ACTIVE);
+    List<UUID> deptIds = departmentHierarchyService.managedSubtreeIds(selfId);
     return deptIds.isEmpty() ? null : deptIds;
   }
 
@@ -300,8 +300,8 @@ public class EmployeeService {
     if (target.getDepartmentId() == null) {
       return false;
     }
-    return departmentRepository.findIdsByManager_IdAndStatus(self.getId(),
-        DepartmentStatus.ACTIVE).contains(target.getDepartmentId());
+    return departmentHierarchyService.managedSubtreeIds(self.getId())
+        .contains(target.getDepartmentId());
   }
 
   /**

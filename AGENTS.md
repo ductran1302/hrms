@@ -436,6 +436,11 @@ public class KafkaTopics {
   `POST /api/v1/accounts/resync-role-events` để đồng bộ `employees.roles` sang attendance.
   Lookup `employee_code` fallback `IgnoreCase` vì Keycloak có thể lưu username lowercase
   (`nvit001` ↔ `NVIT001`).
+- **Scope subtree + vòng đời phòng ban — 2026-11-23:** `DepartmentHierarchyService` mở rộng
+  phòng ban được quản lý thành toàn bộ subtree ACTIVE (BFS, chống cycle) — dùng cho employee
+  và contract scope của `DEPT_LEAD`. `DELETE /api/v1/departments/{id}` chặn khi còn phòng con
+  hoặc còn nhân viên chưa `TERMINATED`; `PATCH` không nhận `status=INACTIVE` (buộc DELETE),
+  chỉ nhận `ACTIVE` để kích hoạt lại.
 - **Scoping đọc (IDOR) — 2026-10-23:** mọi GET tham chiếu nhân sự áp `EmployeeScope`; fail-closed
   khi `username` không khớp hồ sơ (`employeeCode`).
   - **Attendance:** `EmployeeAccess` + `EmployeeAccessResolver` (employee/) — ALL → toàn bộ;

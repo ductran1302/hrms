@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [Identity — scope subtree + vòng đời phòng ban] 2026-11-23
+
+### Nội dung thay đổi
+- Thêm `DepartmentHierarchyService`: mở rộng phòng ban được quản lý thành toàn bộ
+  phòng con/cháu đang ACTIVE (có chống cycle).
+- `DEPT_LEAD` scope employee/contract dùng subtree thay vì chỉ phòng trực tiếp.
+- `DELETE /api/v1/departments/{id}` chặn vô hiệu hóa khi còn phòng ban con hoặc còn
+  nhân viên chưa nghỉ việc.
+- `PATCH /api/v1/departments/{id}` không còn nhận `status=INACTIVE` (buộc dùng DELETE);
+  vẫn cho `status=ACTIVE` để kích hoạt lại phòng ban.
+- Tests: identity `201/201` PASS; thêm test subtree/cycle và lifecycle phòng ban.
+
 ## [Bảo mật — sửa role assignment + audit role Keycloak] 2026-11-23
 
 ### Nội dung thay đổi
